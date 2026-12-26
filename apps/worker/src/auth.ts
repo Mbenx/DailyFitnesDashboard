@@ -19,7 +19,8 @@ export const mcpConfigured = (env: Env) =>
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const base64url = (b: ArrayBuffer) =>
   btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-const s256 = async (v: string) => base64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(v)));
+export const s256 = async (v: string) => base64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(v)));
+export const randomToken = () => base64url(crypto.getRandomValues(new Uint8Array(32)).buffer as ArrayBuffer);
 const text = (message: string, status: number, headers = new Headers()) => {
   headers.set("content-type", "text/plain; charset=utf-8");
   return new Response(message, { status, headers });
@@ -41,7 +42,7 @@ Access goes to <strong>${escapeHtml(d.redirectHost)}</strong>. It can read steps
 <button name="decision" value="approve">Continue with GitHub</button> <button name="decision" value="deny">Cancel</button></form></html>`;
 }
 
-async function githubLogin(code: string, verifier: string, redirectUri: string, env: Env): Promise<{ id: number; login: string }> {
+export async function githubLogin(code: string, verifier: string, redirectUri: string, env: Env): Promise<{ id: number; login: string }> {
   const tokenRes = await fetch("https://github.com/login/oauth/access_token", {
     method: "POST",
     headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded" },
@@ -75,7 +76,7 @@ async function submitConsent(req: Request, env: Env, oauth: OAuthHelpers): Promi
     return new Response(null, { status: 302, headers: denied.headers });
   }
   const approved = await oauth.approveConsent(req, handle, { scope: [SCOPE] });
-  const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)).buffer as ArrayBuffer);
+  const verifier = randomToken();
   const { state, headers } = await oauth.beginUpstream(approved.request, { data: { verifier }, headers: approved.headers });
   const github = new URL("https://github.com/login/oauth/authorize");
   github.search = new URLSearchParams({

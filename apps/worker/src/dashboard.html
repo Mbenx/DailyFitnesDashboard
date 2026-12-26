@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kebugaran harian</title>
+<link rel="icon" href="data:,">
+<style nonce="__NONCE__">
+:root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #fff; --ink: #191919; --ink-2: #666; --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,.1); --wash: rgba(11,11,11,.05);
+  --blue: #257de0; --orange: #f47230; --aqua: #00b894;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c; --grid: #303030; --axis: #474747; --border: rgba(255,255,255,.1); --wash: rgba(255,255,255,.07);
+    --blue: #338ced; --orange: #e76624; --aqua: #00a888;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 24px 20px 48px; }
+header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+h1 { font-size: 24px; line-height: 1.25; margin: 0; }
+h2 { font-size: 16px; margin: 0; }
+.muted { color: var(--ink-2); }
+header p { margin: 4px 0 0; }
+button { font: inherit; color: inherit; background: none; border: 1px solid var(--border); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+button:hover { background: var(--wash); }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.range { display: flex; gap: 6px; margin: 20px 0; }
+.range button[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); font-weight: 600; }
+main { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); transition: opacity .15s; }
+main.loading { opacity: .5; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px; min-width: 0; }
+.wide { grid-column: 1 / -1; }
+.tiles { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.tile .value { font-size: 28px; font-weight: 600; line-height: 1.2; margin: 4px 0; }
+.tile .note { font-size: 13px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 6px; font-size: 13px; color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.key { width: 14px; height: 3px; border-radius: 2px; flex: none; }
+.key.box { width: 10px; height: 10px; border-radius: 3px; }
+.k-blue { background: var(--blue); } .k-orange { background: var(--orange); } .k-aqua { background: var(--aqua); }
+.plot { margin-top: 12px; position: relative; }
+.plot svg { display: block; width: 100%; height: 220px; touch-action: pan-y; border-radius: 4px; }
+.plot text { fill: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.grid { stroke: var(--grid); } .axis { stroke: var(--axis); } .cross { stroke: var(--axis); } .band { fill: var(--wash); }
+.f-blue { fill: var(--blue); } .f-orange { fill: var(--orange); } .f-aqua { fill: var(--aqua); }
+.l-blue, .l-orange { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.l-blue { stroke: var(--blue); } .l-orange { stroke: var(--orange); }
+.ring { stroke: var(--surface); stroke-width: 2; }
+.tip { position: absolute; top: 0; left: 0; pointer-events: none; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,.16); padding: 8px 12px; font-size: 13px; white-space: nowrap; z-index: 1; }
+.tip div { display: flex; align-items: center; gap: 8px; } .tip b { font-weight: 600; }
+.empty { padding: 48px 0; text-align: center; color: var(--ink-2); }
+.scroll { overflow-x: auto; margin-top: 10px; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { padding: 8px 12px 8px 0; text-align: right; border-top: 1px solid var(--grid); white-space: nowrap; }
+th { font-weight: 500; font-size: 13px; color: var(--ink-2); border-top: 0; }
+th:first-child, td:first-child, .left { text-align: left; }
+summary { cursor: pointer; font-weight: 600; font-size: 16px; }
+.alert { grid-column: 1 / -1; }
+@media (max-width: 760px) {
+  .wrap { padding: 16px 14px 40px; }
+  main { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .card { padding: 14px; } .tile .value { font-size: 24px; }
+  .range button { flex: 1; padding: 10px 8px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><h1>Kebugaran harian</h1><p class="muted" id="fresh">Memuat data…</p></div>
+    <form method="post" action="/logout"><button>Keluar</button></form>
+  </header>
+  <div class="range" role="group" aria-label="Rentang waktu">
+    <button data-days="7">7 hari</button><button data-days="30">30 hari</button><button data-days="90">90 hari</button>
+  </div>
+  <main class="loading" id="main">
+    <div class="card alert" id="error" role="alert" hidden></div>
+    <div class="tiles" id="tiles"></div>
+    <section class="card wide"><h2>Langkah per hari</h2><div class="plot" id="steps"></div></section>
+    <section class="card"><h2>Detak jantung</h2>
+      <div class="legend"><span><i class="key k-blue"></i>Istirahat</span><span><i class="key k-orange"></i>Rata-rata harian</span></div>
+      <div class="plot" id="hr"></div></section>
+    <section class="card"><h2>Tidur malam</h2>
+      <div class="legend"><span><i class="key box k-blue"></i>Nyenyak</span><span><i class="key box k-orange"></i>Ringan</span><span><i class="key box k-aqua"></i>REM</span></div>
+      <div class="plot" id="sleep"></div></section>
+    <section class="card wide" id="weight-card" hidden><h2>Berat badan</h2><div class="plot" id="weight"></div></section>
+    <section class="card wide"><h2>Olahraga</h2><div id="activities"></div></section>
+    <details class="card wide"><summary>Tabel data harian</summary><div id="table"></div></details>
+  </main>
+</div>
+<script nonce="__NONCE__">
+"use strict";
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const svg = (tag, attrs, text) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
+const num = (v, d = 0) => v.toLocaleString("id-ID", { maximumFractionDigits: d });
+const dur = (m) => { m = Math.round(m); return m < 60 ? `${m} mnt` : `${Math.floor(m / 60)} j ${m % 60} mnt`; };
+const date = (d, opts) => new Date(d + "T00:00:00Z").toLocaleDateString("id-ID", { timeZone: "UTC", ...opts });
+const shortDay = (d) => date(d, { day: "numeric", month: "short" });
+const longDay = (d) => date(d, { weekday: "long", day: "numeric", month: "long" });
+const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+const pick = (rows, key) => rows.map((r) => r[key]).filter((v) => v != null);
+const sport = (t) => { t = String(t).replace(/_/g, " ").toLowerCase(); return t.charAt(0).toUpperCase() + t.slice(1); };
+
+const bpm = (v) => `${num(v)} bpm`;
+const CHARTS = {
+  steps: { label: "Langkah per hari", bars: true, step: [500, 1000, 2000, 2500, 5000, 10000, 20000], fmt: (v) => `${num(v)} langkah`, tick: num, series: [{ key: "steps", name: "", color: "blue" }] },
+  hr: { label: "Detak jantung per hari", step: [5, 10, 20, 40], fmt: bpm, tick: num, series: [{ key: "resting_hr", name: "Istirahat", color: "blue" }, { key: "hr_avg", name: "Rata-rata", color: "orange" }],
+    extra: (d) => (d.hr_min == null ? null : `Rentang ${num(d.hr_min)}–${num(d.hr_max)} bpm`) },
+  sleep: { label: "Tidur malam per hari", bars: true, step: [60, 120, 180, 240], fmt: dur, tick: (v) => `${v / 60} j`, series: [{ key: "deep_min", name: "Nyenyak", color: "blue" }, { key: "light_min", name: "Ringan", color: "orange" }, { key: "rem_min", name: "REM", color: "aqua" }],
+    extra: (d) => (d.night_sleep_min == null ? null : `Total ${dur(d.night_sleep_min)}`) },
+  weight: { label: "Berat badan", step: [1, 2, 5, 10], fmt: (v) => `${num(v, 1)} kg`, tick: num, series: [{ key: "weight_kg", name: "", color: "blue" }] },
+};
+
+function draw(id, rows) {
+  const box = $(id), c = CHARTS[id];
+  box.replaceChildren();
+  const all = rows.flatMap((r) => c.series.map((s) => r[s.key]).filter((v) => v != null));
+  if (!all.length) return box.append(el("div", "empty", "Belum ada data di rentang ini."));
+
+  const W = Math.max(box.clientWidth, 200), H = 220, L = 46, R = 10, T = 10, B = 26;
+  const top = c.bars ? Math.max(...rows.map((r) => c.series.reduce((a, s) => a + (r[s.key] ?? 0), 0))) : Math.max(...all);
+  const low = c.bars ? 0 : Math.min(...all);
+  const step = c.step.find((s) => (top - low) / s <= 4) ?? c.step[c.step.length - 1];
+  const y0 = c.bars ? 0 : Math.floor((low - step * 0.2) / step) * step;
+  const y1 = Math.max(Math.ceil(top / step) * step, y0 + step);
+  const y = (v) => T + (H - T - B) * (1 - (v - y0) / (y1 - y0));
+  const band = (W - L - R) / rows.length, x = (i) => L + band * (i + 0.5);
+  const s = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", tabindex: 0, "aria-label": `${c.label}. Pakai panah kiri dan kanan untuk membaca tiap hari; semua angka ada di tabel data harian.` });
+
+  for (let v = y0; v <= y1 + 1e-9; v += step) {
+    s.append(svg("line", { x1: L, x2: W - R, y1: y(v), y2: y(v), class: v === y0 ? "axis" : "grid" }), svg("text", { x: L - 8, y: y(v) + 4, "text-anchor": "end" }, c.tick(v)));
+  }
+  const every = Math.ceil(rows.length / Math.max(2, Math.floor((W - L - R) / 72)));
+  rows.forEach((r, i) => {
+    if ((rows.length - 1 - i) % every) return;
+    s.append(svg("text", { x: Math.min(Math.max(x(i), L + 14), W - R - 18), y: H - 6, "text-anchor": "middle" }, shortDay(r.day)));
+  });
+  const mark = svg(c.bars ? "rect" : "line", c.bars ? { class: "band", y: T, height: H - T - B, width: band } : { class: "cross", y1: T, y2: H - B });
+  mark.style.display = "none";
+  s.append(mark);
+
+  if (c.bars) {
+    const w = Math.min(24, Math.max(band * 0.7, 1.5));
+    rows.forEach((r, i) => {
+      const parts = c.series.filter((k) => r[k.key] > 0);
+      let base = 0;
+      parts.forEach((k, n) => {
+        const yb = y(base) - (n ? 2 : 0), yt = y(base += r[k.key]), h = Math.max(yb - yt, 1);
+        const q = n === parts.length - 1 ? Math.min(4, w / 2, h) : 0, a = x(i) - w / 2;
+        s.append(svg("path", { class: `f-${k.color}`, d: `M${a},${yb}V${yb - h + q}q0,${-q} ${q},${-q}H${a + w - q}q${q},0 ${q},${q}V${yb}Z` }));
+      });
+    });
+  } else {
+    for (const k of c.series) {
+      let d = "", open = false;
+      rows.forEach((r, i) => {
+        if (r[k.key] == null) { open = false; return; }
+        const alone = !open && rows[i + 1]?.[k.key] == null;
+        d += `${open ? "L" : "M"}${x(i)},${y(r[k.key])}`;
+        open = true;
+        // A day with no neighbours has no line, so it needs a dot to be seen.
+        if (alone) s.append(svg("circle", { class: `f-${k.color}`, cx: x(i), cy: y(r[k.key]), r: 2.5 }));
+      });
+      s.append(svg("path", { class: `l-${k.color}`, d }));
+    }
+  }
+  const dots = c.bars ? [] : c.series.map((k) => { const o = svg("circle", { class: `f-${k.color} ring`, r: 5 }); o.style.display = "none"; s.append(o); return o; });
+
+  const tip = el("div", "tip"); tip.hidden = true; tip.setAttribute("aria-live", "polite");
+  let at = -1;
+  const show = (i) => {
+    at = Math.min(Math.max(i, 0), rows.length - 1);
+    const r = rows[at];
+    tip.replaceChildren(el("div", "muted", longDay(r.day)));
+    let any = false;
+    c.series.forEach((k, n) => {
+      const v = r[k.key];
+      if (dots[n]) { dots[n].style.display = v == null ? "none" : ""; if (v != null) { dots[n].setAttribute("cx", x(at)); dots[n].setAttribute("cy", y(v)); } }
+      if (v == null) return;
+      any = true;
+      const row = el("div");
+      if (c.series.length > 1) row.append(el("i", `key k-${k.color}`));
+      row.append(el("b", "", c.fmt(v)));
+      if (k.name) row.append(el("span", "muted", k.name));
+      tip.append(row);
+    });
+    const extra = c.extra?.(r);
+    if (extra) tip.append(el("div", "", extra)); else if (!any) tip.append(el("div", "", "Tidak ada data"));
+    mark.style.display = "";
+    if (c.bars) mark.setAttribute("x", x(at) - band / 2); else { mark.setAttribute("x1", x(at)); mark.setAttribute("x2", x(at)); }
+    tip.hidden = false;
+    const left = x(at) + 14 + tip.offsetWidth > W ? x(at) - 14 - tip.offsetWidth : x(at) + 14;
+    tip.style.left = `${Math.max(0, Math.min(left, W - tip.offsetWidth))}px`;
+  };
+  const hide = () => { at = -1; tip.hidden = true; mark.style.display = "none"; dots.forEach((o) => { o.style.display = "none"; }); };
+  const point = (e) => show(Math.floor((e.clientX - s.getBoundingClientRect().left - L) / band));
+  s.addEventListener("pointermove", point);
+  s.addEventListener("pointerdown", point);
+  s.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") hide(); });
+  s.addEventListener("focus", () => { if (at < 0 && s.matches(":focus-visible")) show(rows.length - 1); });
+  s.addEventListener("blur", hide);
+  s.addEventListener("keydown", (e) => {
+    const move = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (move) { e.preventDefault(); show(at < 0 ? rows.length - 1 : at + move); } else if (e.key === "Escape") hide();
+  });
+  box.append(s, tip);
+}
+
+function tile(label, value, notes) {
+  const t = el("div", "card tile");
+  t.append(el("div", "muted", label), el("div", "value", value));
+  for (const n of notes) if (n) t.append(el("div", "note muted", n));
+  return t;
+}
+/** Compares averages only when both periods have at least three days of data. */
+function change(now, before, days, fmt) {
+  if (now.length < 3 || before.length < 3) return null;
+  const diff = Math.round(mean(now)) - Math.round(mean(before));
+  return diff ? `${diff > 0 ? "▲" : "▼"} ${fmt(Math.abs(diff))} dari ${days} hari sebelumnya` : `Sama dengan ${days} hari sebelumnya`;
+}
+function table(head, rows, left = 1) {
+  const wrap = el("div", "scroll"), t = el("table"), h = el("tr"), body = el("tbody");
+  head.forEach((x, i) => { const c = el("th", i < left ? "left" : "", x); c.scope = "col"; h.append(c); });
+  for (const r of rows) { const tr = el("tr"); r.forEach((x, i) => tr.append(el("td", i < left ? "left" : "", x ?? "–"))); body.append(tr); }
+  const thead = el("thead"); thead.append(h); t.append(thead, body); wrap.append(t);
+  wrap.tabIndex = 0; wrap.setAttribute("role", "region"); wrap.setAttribute("aria-label", head.join(", "));
+  return wrap;
+}
+const opt = (v, f) => (v == null ? null : f(v));
+
+let data, range = 30, request = 0;
+function drawCharts() {
+  if (!data) return;
+  const rows = data.daily.slice(-data.days);
+  $("weight-card").hidden = !pick(rows, "weight_kg").length;
+  for (const id of Object.keys(CHARTS)) if (id !== "weight" || !$("weight-card").hidden) draw(id, rows);
+}
+function render() {
+  const n = data.days, now = data.daily.slice(-n), before = data.daily.slice(0, n), today = now[now.length - 1];
+  $("fresh").textContent = data.last_reading ? `Data terakhir ${shortDay(data.last_reading.slice(0, 10))}, ${data.last_reading.slice(11, 16).replace(":", ".")} WIB` : "Belum ada data";
+  // Today is still filling up, so it would drag the step average down.
+  const st = [pick(now.slice(0, -1), "steps"), pick(before, "steps")], rh = [pick(now, "resting_hr"), pick(before, "resting_hr")], sl = [pick(now, "night_sleep_min"), pick(before, "night_sleep_min")];
+  const acts = data.activities.filter((a) => a.day >= now[0].day), prior = data.activities.length - acts.length;
+  $("tiles").replaceChildren(
+    tile("Langkah per hari", st[0].length ? num(Math.round(mean(st[0]))) : "–", [change(...st, n, num), today.steps == null ? null : `Hari ini ${num(today.steps)}`]),
+    tile("Detak jantung istirahat", rh[0].length ? bpm(Math.round(mean(rh[0]))) : "–", [change(...rh, n, bpm)]),
+    tile("Tidur per malam", sl[0].length ? dur(mean(sl[0])) : "–", [change(...sl, n, dur), `${sl[0].length} dari ${n} malam tercatat`]),
+    tile("Olahraga", `${num(acts.length)} kali`, [acts.length ? `Total ${dur(acts.reduce((a, x) => a + (x.minutes ?? 0), 0))}` : null, `${n} hari sebelumnya: ${num(prior)} kali`]),
+  );
+  $("activities").replaceChildren(acts.length
+    ? table(["Tanggal", "Jenis", "Durasi", "Kalori", "Jarak", "Detak rata-rata", "Detak maksimum"], acts.map((a) => [`${shortDay(a.day)}, ${a.start_ts.slice(11, 16).replace(":", ".")}`, sport(a.type), opt(a.minutes, dur), opt(a.kcal, (v) => `${num(v)} kkal`), a.distance_km ? `${num(a.distance_km, 2)} km` : null, opt(a.hr_avg, bpm), opt(a.hr_max, bpm)]), 2)
+    : el("div", "empty", "Tidak ada olahraga tercatat di rentang ini."));
+  $("table").replaceChildren(table(["Tanggal", "Langkah", "Detak istirahat", "Detak rata-rata", "Detak min–maks", "Tidur malam", "Nyenyak", "Ringan", "REM", "Tidur siang"],
+    now.slice().reverse().map((d) => [shortDay(d.day), opt(d.steps, num), opt(d.resting_hr, num), opt(d.hr_avg, num), d.hr_min == null ? null : `${d.hr_min}–${d.hr_max}`, opt(d.night_sleep_min, dur), opt(d.deep_min, dur), opt(d.light_min, dur), opt(d.rem_min, dur), d.nap_min ? dur(d.nap_min) : null])));
+  drawCharts();
+}
+async function load(days) {
+  range = days;
+  const mine = ++request;
+  for (const b of document.querySelectorAll("[data-days]")) b.setAttribute("aria-pressed", String(Number(b.dataset.days) === days));
+  $("main").classList.add("loading");
+  try {
+    const res = await fetch(`/web/data?days=${days}`);
+    if (res.status === 401) return location.reload();
+    if (!res.ok) throw new Error(String(res.status));
+    const next = await res.json();
+    if (mine !== request) return;
+    data = next; $("error").hidden = true; render();
+  } catch (e) {
+    if (mine !== request) return;
+    console.error(e);
+    $("error").textContent = "Data tidak bisa dimuat. Periksa koneksi, lalu pilih rentang waktu lagi.";
+    $("error").hidden = false;
+    if (!data) $("fresh").textContent = "";
+  }
+  $("main").classList.remove("loading");
+}
+document.querySelector(".range").addEventListener("click", (e) => { const d = e.target.dataset.days; if (d) load(Number(d)); });
+let width = 0;
+new ResizeObserver(() => { if ($("main").clientWidth !== width) { width = $("main").clientWidth; drawCharts(); } }).observe($("main"));
+document.addEventListener("visibilitychange", () => { if (!document.hidden && data) load(range); });
+load(range);
+</script>
+</body>
+</html>

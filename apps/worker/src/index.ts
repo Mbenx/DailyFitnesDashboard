@@ -3,6 +3,7 @@ import { logIngest, upsertBatch } from "./db";
 import { syncDrive } from "./drive";
 import { exportSummary } from "./export";
 import { handleAuth, isAuthPath, mcpConfigured } from "./auth";
+import { handleWeb, isWebPath, webConfigured } from "./web";
 import type { Env } from "./env";
 
 export type { Env };
@@ -44,6 +45,7 @@ export default {
     try {
       if (url.pathname === "/health") return json({ ok: true });
       if (isAuthPath(url.pathname) && mcpConfigured(env)) return await handleAuth(req, env, ctx);
+      if (isWebPath(url.pathname) && webConfigured(env)) return await handleWeb(req, env);
       if (!authorized(req, env)) return json({ ok: false, error: "unauthorized" }, 401);
 
       if (req.method === "POST" && url.pathname === "/ingest") {

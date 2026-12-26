@@ -9,7 +9,8 @@ Fitdays scale  → Health Connect ──────────────┤ 
                                                                                               ▼
                                                            Cloudflare Worker  ──  D1 (SQLite)
                                                                     │
-                                                                    └── /mcp (GitHub login) → Claude dashboard
+                                                                    ├── /mcp (GitHub login) → Claude dashboard
+                                                                    └── /    (GitHub login) → dashboard website
 ```
 
 | Part | Status |
@@ -19,6 +20,7 @@ Fitdays scale  → Health Connect ──────────────┤ 
 | Drive cron every 2 hours (`scheduled()`) | ✅ code + tests, needs a Google service account key |
 | `scripts/backfill`: load historical CSVs | ✅ |
 | MCP server for Claude at `/mcp`, read-only, GitHub login (Fase 2) | ✅ code + tests, needs a GitHub OAuth app |
+| Dashboard website at `/`, GitHub login | ✅ uses the same GitHub OAuth app as the MCP server |
 | Flutter app reading Health Connect (Fase 4) | ⏳ see `PLAN.md` |
 
 ## Design notes
@@ -85,9 +87,13 @@ npx wrangler secret put ALLOWED_GITHUB_LOGIN   # the one GitHub username that ma
 
 In claude.ai, add a custom connector with the URL `https://health-pipeline.<you>.workers.dev/mcp`. Tools: `daily_summary`, `list_activities`, `heart_rate_during`, `get_schema`, `query`. Until all three secrets are set, the endpoint is off.
 
+### Dashboard website
+
+Open `https://health-pipeline.<you>.workers.dev/` and sign in with the GitHub account in `ALLOWED_GITHUB_LOGIN`; everyone else is refused. It needs the same three secrets as the connector and nothing more: its login returns to `/callback/web`, which GitHub accepts because it is below the registered `/callback`. Sessions last 30 days and are stored in KV as hashes.
+
 ## API
 
-All endpoints except `/health` and the MCP login need `Authorization: Bearer <INGEST_TOKEN>`.
+All endpoints except `/health`, the website and the MCP login need `Authorization: Bearer <INGEST_TOKEN>`.
 
 | Method | Path | |
 |---|---|---|
