@@ -5,7 +5,6 @@
   "type": "module",
   "scripts": {
     "backfill": "tsx backfill/index.ts",
-    "google-auth": "tsx google-auth/index.ts",
     "typecheck": "tsc -p .",
     "test": "echo \"(no tests)\""
   },

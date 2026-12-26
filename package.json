@@ -5,8 +5,7 @@
   "scripts": {
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
-    "backfill": "pnpm --filter @dfd/scripts backfill",
-    "google-auth": "pnpm --filter @dfd/scripts google-auth"
+    "backfill": "pnpm --filter @dfd/scripts backfill"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

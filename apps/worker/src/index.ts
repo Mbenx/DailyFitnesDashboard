@@ -33,7 +33,7 @@ function dateRange(url: URL): [string, string] {
   return [from, to];
 }
 
-const driveConfigured = (env: Env) => Boolean(env.GOOGLE_REFRESH_TOKEN && env.DRIVE_FOLDER_IDS);
+const driveConfigured = (env: Env) => Boolean(env.GOOGLE_SERVICE_ACCOUNT && env.DRIVE_FOLDER_IDS);
 
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -84,7 +84,7 @@ export default {
 
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     if (!driveConfigured(env)) {
-      console.log("Drive sync skipped: GOOGLE_REFRESH_TOKEN / DRIVE_FOLDER_IDS not set");
+      console.log("Drive sync skipped: GOOGLE_SERVICE_ACCOUNT / DRIVE_FOLDER_IDS not set");
       return;
     }
     ctx.waitUntil(syncDrive(env).then((r) => console.log("drive sync", JSON.stringify(r))));

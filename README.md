@@ -16,7 +16,7 @@ Fitdays scale  → Health Connect ──────────────┤ 
 |---|---|
 | `packages/healthsync-parser`: parses Health Sync's CSVs (steps, heart rate, sleep stages, SpO2, workouts, body composition) | ✅ |
 | `apps/worker`: Cloudflare Worker + D1, idempotent `/ingest`, sleep-session builder, read API | ✅ |
-| Drive cron every 2 hours (`scheduled()`) | ✅ code + tests, needs Google OAuth secrets |
+| Drive cron every 2 hours (`scheduled()`) | ✅ code + tests, needs a Google service account key |
 | `scripts/backfill`: load historical CSVs | ✅ |
 | MCP server for Claude at `/mcp`, read-only, GitHub login (Fase 2) | ✅ code + tests, needs a GitHub OAuth app |
 | Flutter app reading Health Connect (Fase 4) | ⏳ see `PLAN.md` |
@@ -58,13 +58,11 @@ pnpm backfill --dir ../data/healthsync --url https://health-pipeline.<you>.worke
 
 ### Drive cron (every 2 hours)
 
-```bash
-GOOGLE_CLIENT_ID=... GOOGLE_CLIENT_SECRET=... pnpm google-auth   # prints a refresh token
-cd apps/worker
-npx wrangler secret put GOOGLE_CLIENT_ID
-npx wrangler secret put GOOGLE_CLIENT_SECRET
-npx wrangler secret put GOOGLE_REFRESH_TOKEN
-```
+The Worker reads Drive as a Google service account, so there is no consent screen and no token that expires, and it only sees the folders you share.
+
+1. In Google Cloud, enable the Google Drive API, create a service account and download a JSON key.
+2. Share each "Health Sync …" folder with the service account's email as Viewer.
+3. `cd apps/worker && npx wrangler secret put GOOGLE_SERVICE_ACCOUNT < key.json`, then delete the file.
 
 The folder IDs are in `wrangler.jsonc` (`DRIVE_FOLDER_IDS`). Add the "Berat badan" folder once Health Sync creates it. To drain a backlog without waiting for the cron: `curl -X POST -H "Authorization: Bearer $INGEST_TOKEN" https://…/admin/sync-drive`.
 

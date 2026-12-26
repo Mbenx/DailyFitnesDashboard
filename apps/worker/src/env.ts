@@ -2,10 +2,8 @@ export interface Env {
   DB: D1Database;
   /** Bearer token for /ingest, /api/* and /admin/*. Set with `wrangler secret put INGEST_TOKEN`. */
   INGEST_TOKEN: string;
-  /** Fase 3 (optional): Google OAuth for the Drive cron. */
-  GOOGLE_CLIENT_ID?: string;
-  GOOGLE_CLIENT_SECRET?: string;
-  GOOGLE_REFRESH_TOKEN?: string;
+  /** JSON key of the Google service account that the Drive folders are shared with (for the cron). */
+  GOOGLE_SERVICE_ACCOUNT?: string;
   /** Comma-separated Drive folder IDs that Health Sync writes to. */
   DRIVE_FOLDER_IDS?: string;
   /** Files processed per cron run (default 15). Keep low on the Workers Free plan. */

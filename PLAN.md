@@ -1,6 +1,6 @@
 # Huawei Health Pipeline — Implementation Plan
 
-> **Status (23 Des 2026):** Fase 1 (parser, Worker + D1, `/ingest`, backfill) dan Fase 3 (cron Drive tiap 2 jam) **sudah diimplementasi dan dites** — lihat `README.md`. Yang belum: deploy ke akunmu, backfill data asli, Google OAuth untuk cron, Fase 2 (MCP) dan Fase 4 (Flutter).
+> **Status (23 Des 2026):** Fase 1 (parser, Worker + D1, `/ingest`, backfill) dan Fase 3 (cron Drive tiap 2 jam) **sudah diimplementasi dan dites** — lihat `README.md`. Yang belum: deploy ke akunmu, backfill data asli, kunci service account Google untuk cron, dan Fase 4 (Flutter).
 >
 > Temuan saat implementasi:
 > - Health Sync **mengganti file** (ID Drive baru) saat menulis ulang, jadi jangan simpan ID file sebagai referensi tetap. Cron memakai `modifiedTime` + `(file_id, modifiedTime)`.
@@ -422,14 +422,13 @@ Hasil tool: JSON `{ columns: [...], rows: [{...}] }`. Dashboard di Claude membac
 
 Untuk menjaga data tetap update sebelum app Flutter jadi.
 
-1. Buat project di Google Cloud Console, aktifkan Drive API, buat **OAuth client (Desktop app)**, scope `https://www.googleapis.com/auth/drive.readonly`.
-2. Script satu kali (`scripts/google-auth`) untuk mendapatkan `refresh_token`, lalu simpan sebagai secret: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN`.
-   - Catatan: app OAuth yang masih berstatus "Testing" di Google membuat refresh token kedaluwarsa setelah 7 hari. Publish app ke "In production" (tanpa verifikasi, karena hanya kamu yang memakai), atau terima risiko re-auth.
+1. Buat project di Google Cloud Console, aktifkan Drive API, buat **service account**, lalu unduh kunci JSON-nya. Tidak perlu layar consent, dan tidak ada refresh token yang bisa kedaluwarsa.
+2. Bagikan tiap folder "Health Sync …" ke email service account sebagai Viewer, lalu simpan kuncinya sebagai secret `GOOGLE_SERVICE_ACCOUNT`.
 3. `wrangler.jsonc`: `"triggers": { "crons": ["0 */2 * * *"] }` (**setiap 2 jam**). Cron Trigger gratis di paket Free, dan satu run hanya beberapa panggilan Drive API.
    - Health Sync menulis ulang file **hari ini** berkali-kali sepanjang hari. Karena itu deteksi file baru **berdasarkan `modifiedTime`**, bukan nama file. File harian hari ini akan diproses berkali-kali, dan itu aman karena upsert.
    - Simpan cursor `last_run_at` di D1 (tabel `drive_files` atau tabel `kv` kecil). Query Drive memakai `modifiedTime > cursor - 10 menit` supaya ada overlap.
 4. `scheduled()`:
-   - Tukar refresh token menjadi access token.
+   - Tanda tangani JWT service account dan tukar menjadi access token.
    - Untuk setiap folder ID di tabel §1: `files.list` dengan `q = '<folderId>' in parents and name contains 'Huawei Health' and modifiedTime > '<cursor>'`, ditambah file aktivitas `*.csv` di folder Aktivitas.
    - Proses **hanya file harian** (`YYYY.MM.DD`) dan file aktivitas. Lewati file mingguan dan bulanan karena isinya duplikat.
    - Lewati `file_id` yang sudah ada di `drive_files` dengan `modified_at` yang sama.

@@ -4,24 +4,36 @@ import type { Env } from "./env";
 
 export interface DriveFile { id: string; name: string; modifiedTime: string }
 
+const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const CURSOR_KEY = "drive_cursor";
 /** Re-read a little before the cursor: Drive's modifiedTime and listing are not strictly ordered. */
 const CURSOR_OVERLAP_MS = 10 * 60 * 1000;
 /** First run without a cursor looks this far back. Older data comes from the backfill script. */
 const FIRST_RUN_LOOKBACK_MS = 3 * 24 * 60 * 60 * 1000;
 
-export async function getAccessToken(env: Env, fetcher: typeof fetch = fetch): Promise<string> {
-  const res = await fetcher("https://oauth2.googleapis.com/token", {
+const b64url = (data: string | ArrayBuffer) => {
+  const bytes = typeof data === "string" ? new TextEncoder().encode(data) : new Uint8Array(data);
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+};
+
+/** Signs a one-hour JWT with the service account's key and trades it for an access token. */
+export async function getAccessToken(env: Env, fetcher: typeof fetch = fetch, now = new Date()): Promise<string> {
+  const account = JSON.parse(env.GOOGLE_SERVICE_ACCOUNT ?? "{}") as { client_email?: string; private_key?: string };
+  if (!account.client_email || !account.private_key) throw new Error("GOOGLE_SERVICE_ACCOUNT is not a service account key");
+  const der = Uint8Array.from(atob(account.private_key.replace(/-----[^-]+-----|\s/g, "")), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+  const iat = Math.floor(now.getTime() / 1000);
+  const unsigned = [
+    { alg: "RS256", typ: "JWT" },
+    { iss: account.client_email, scope: "https://www.googleapis.com/auth/drive.readonly", aud: TOKEN_URL, iat, exp: iat + 3600 },
+  ].map((part) => b64url(JSON.stringify(part))).join(".");
+  const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(unsigned));
+  const res = await fetcher(TOKEN_URL, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      client_id: env.GOOGLE_CLIENT_ID ?? "",
-      client_secret: env.GOOGLE_CLIENT_SECRET ?? "",
-      refresh_token: env.GOOGLE_REFRESH_TOKEN ?? "",
-      grant_type: "refresh_token",
-    }),
+    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: `${unsigned}.${b64url(signature)}` }),
   });
-  if (!res.ok) throw new Error(`Google token refresh failed: ${res.status} ${await res.text()}`);
+  if (!res.ok) throw new Error(`Google sign-in failed: ${res.status} ${await res.text()}`);
   return ((await res.json()) as { access_token: string }).access_token;
 }
 
@@ -71,7 +83,7 @@ export async function syncDrive(env: Env, fetcher: typeof fetch = fetch, now = n
   const cursor = (await kvGet(env.DB, CURSOR_KEY)) ?? new Date(now.getTime() - FIRST_RUN_LOOKBACK_MS).toISOString();
   const after = new Date(Date.parse(cursor) - CURSOR_OVERLAP_MS).toISOString();
 
-  const token = await getAccessToken(env, fetcher);
+  const token = await getAccessToken(env, fetcher, now);
   const listed = await listChangedFiles(token, folderIds, after, fetcher);
   const candidates = selectFiles(listed);
 
