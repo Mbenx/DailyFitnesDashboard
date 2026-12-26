@@ -68,6 +68,10 @@ The folder IDs are in `wrangler.jsonc` (`DRIVE_FOLDER_IDS`). Add the "Berat bada
 
 > On the Workers **Free** plan an invocation gets ~10 ms CPU, which is tight for parsing many CSVs at once. Keep `DRIVE_MAX_FILES_PER_RUN` low (default 15), or use Workers Paid.
 
+### Summary file (optional)
+
+For a dashboard that can read Drive but not the MCP server, the sync also writes the last 90 days to one CSV. Create an empty file in Drive, share it with the service account as Editor and put its ID in `SUMMARY_FILE_ID` in `wrangler.jsonc`.
+
 ### Claude connector (MCP)
 
 Create a GitHub OAuth app (Settings → Developer settings → OAuth Apps) with the callback URL `https://health-pipeline.<you>.workers.dev/callback`, then:

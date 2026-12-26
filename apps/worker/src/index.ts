@@ -1,6 +1,7 @@
 import { readIngestRequest, BadRequest } from "./ingest";
 import { logIngest, upsertBatch } from "./db";
 import { syncDrive } from "./drive";
+import { exportSummary } from "./export";
 import { handleAuth, isAuthPath, mcpConfigured } from "./auth";
 import type { Env } from "./env";
 
@@ -34,6 +35,8 @@ function dateRange(url: URL): [string, string] {
 }
 
 const driveConfigured = (env: Env) => Boolean(env.GOOGLE_SERVICE_ACCOUNT && env.DRIVE_FOLDER_IDS);
+
+const syncAndExport = async (env: Env) => ({ ...(await syncDrive(env)), summary: await exportSummary(env) });
 
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -71,7 +74,7 @@ export default {
 
       if (req.method === "POST" && url.pathname === "/admin/sync-drive") {
         if (!driveConfigured(env)) return json({ ok: false, error: "Drive sync is not configured" }, 400);
-        return json({ ok: true, ...(await syncDrive(env)) });
+        return json({ ok: true, ...(await syncAndExport(env)) });
       }
 
       return json({ ok: false, error: "not found" }, 404);
@@ -87,6 +90,6 @@ export default {
       console.log("Drive sync skipped: GOOGLE_SERVICE_ACCOUNT / DRIVE_FOLDER_IDS not set");
       return;
     }
-    ctx.waitUntil(syncDrive(env).then((r) => console.log("drive sync", JSON.stringify(r))));
+    ctx.waitUntil(syncAndExport(env).then((r) => console.log("drive sync", JSON.stringify(r))));
   },
 } satisfies ExportedHandler<Env>;

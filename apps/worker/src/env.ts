@@ -6,6 +6,8 @@ export interface Env {
   GOOGLE_SERVICE_ACCOUNT?: string;
   /** Comma-separated Drive folder IDs that Health Sync writes to. */
   DRIVE_FOLDER_IDS?: string;
+  /** Drive file that receives the daily summary CSV (optional). */
+  SUMMARY_FILE_ID?: string;
   /** Files processed per cron run (default 15). Keep low on the Workers Free plan. */
   DRIVE_MAX_FILES_PER_RUN?: string;
   /** MCP server for Claude. Without all four, /mcp and the login pages answer 404. */

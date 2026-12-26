@@ -4,6 +4,7 @@ import type { Env } from "./env";
 
 export interface DriveFile { id: string; name: string; modifiedTime: string }
 
+const READ_SCOPE = "https://www.googleapis.com/auth/drive.readonly";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const CURSOR_KEY = "drive_cursor";
 /** Re-read a little before the cursor: Drive's modifiedTime and listing are not strictly ordered. */
@@ -17,7 +18,7 @@ const b64url = (data: string | ArrayBuffer) => {
 };
 
 /** Signs a one-hour JWT with the service account's key and trades it for an access token. */
-export async function getAccessToken(env: Env, fetcher: typeof fetch = fetch, now = new Date()): Promise<string> {
+export async function getAccessToken(env: Env, fetcher: typeof fetch = fetch, now = new Date(), scope = READ_SCOPE): Promise<string> {
   const account = JSON.parse(env.GOOGLE_SERVICE_ACCOUNT ?? "{}") as { client_email?: string; private_key?: string };
   if (!account.client_email || !account.private_key) throw new Error("GOOGLE_SERVICE_ACCOUNT is not a service account key");
   const der = Uint8Array.from(atob(account.private_key.replace(/-----[^-]+-----|\s/g, "")), (c) => c.charCodeAt(0));
@@ -25,7 +26,7 @@ export async function getAccessToken(env: Env, fetcher: typeof fetch = fetch, no
   const iat = Math.floor(now.getTime() / 1000);
   const unsigned = [
     { alg: "RS256", typ: "JWT" },
-    { iss: account.client_email, scope: "https://www.googleapis.com/auth/drive.readonly", aud: TOKEN_URL, iat, exp: iat + 3600 },
+    { iss: account.client_email, scope, aud: TOKEN_URL, iat, exp: iat + 3600 },
   ].map((part) => b64url(JSON.stringify(part))).join(".");
   const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(unsigned));
   const res = await fetcher(TOKEN_URL, {

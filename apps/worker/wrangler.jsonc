@@ -23,6 +23,8 @@
     // Health Sync folders (Langkah, Detak jantung, Tidur, Aktivitas, Saturasi oksigen).
     // Add the Berat badan folder once Health Sync creates it.
     "DRIVE_FOLDER_IDS": "18MGeVxGYOtcT3oU34YdpITOrgunJxnid,1yl3VqvwLqrZ8gmQxMgTgRJ3Ymk5iolhU,1CFLhenUQvZj123nVKXYq_b2U18nUErFx,1JeiK1SSqxbdMMa7obWebgGM1dRyeeCRz,1gR_4I_NNmOshhoRNRxIDBR93MivHhl2l",
+    // Daily summary CSV for the dashboard, shared with the service account as Editor.
+    "SUMMARY_FILE_ID": "12FYx_ye_A_eKQvuky3cR1UcueiG3HWcu",
     "DRIVE_MAX_FILES_PER_RUN": "15"
   }
 }

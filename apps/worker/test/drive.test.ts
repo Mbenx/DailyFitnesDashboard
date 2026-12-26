@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { buildListQuery, getAccessToken, selectFiles, syncDrive, type DriveFile } from "../src/drive";
+import { GOOGLE_SERVICE_ACCOUNT, keys, RSA } from "./service-account";
 
 const FILES: Record<string, { name: string; modifiedTime: string; body: string }> = {
   a: { name: "Langkah 2026.01.22 Huawei Health.csv", modifiedTime: "2026-01-22T08:00:00.000Z", body: "Tanggal,Waktu,Langkah\n2026.01.22 07:00:00,07:00:00,100\n" },
@@ -23,11 +24,7 @@ function fakeGoogle(calls: string[]): typeof fetch {
   }) as typeof fetch;
 }
 
-const RSA = { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" };
-const keys = (await crypto.subtle.generateKey({ ...RSA, modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]) }, true, ["sign", "verify"])) as CryptoKeyPair;
-const pkcs8 = (await crypto.subtle.exportKey("pkcs8", keys.privateKey)) as ArrayBuffer;
-const pem = `-----BEGIN PRIVATE KEY-----\n${btoa(String.fromCharCode(...new Uint8Array(pkcs8))).replace(/.{64}/g, "$&\n")}\n-----END PRIVATE KEY-----\n`;
-const driveEnv = () => ({ ...env, GOOGLE_SERVICE_ACCOUNT: JSON.stringify({ client_email: "sync@p.iam.gserviceaccount.com", private_key: pem }), DRIVE_FOLDER_IDS: "f1,f2" });
+const driveEnv = () => ({ ...env, GOOGLE_SERVICE_ACCOUNT, DRIVE_FOLDER_IDS: "f1,f2" });
 
 describe("drive sync", () => {
   it("signs in as the service account with a valid read-only JWT", async () => {
