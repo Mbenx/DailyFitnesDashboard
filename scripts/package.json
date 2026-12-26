@@ -1,0 +1,20 @@
+{
+  "name": "@dfd/scripts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "backfill": "tsx backfill/index.ts",
+    "google-auth": "tsx google-auth/index.ts",
+    "typecheck": "tsc -p .",
+    "test": "echo \"(no tests)\""
+  },
+  "dependencies": {
+    "@dfd/healthsync-parser": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3"
+  }
+}

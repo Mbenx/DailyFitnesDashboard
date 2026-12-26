@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "health-pipeline",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "health-db",
+      // Replace with the id printed by `npx wrangler d1 create health-db`
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Fase 3: pull new Health Sync CSVs from Google Drive every 2 hours.
+  "triggers": { "crons": ["0 */2 * * *"] },
+  "vars": {
+    // Health Sync folders (Langkah, Detak jantung, Tidur, Aktivitas, Saturasi oksigen).
+    // Add the Berat badan folder once Health Sync creates it.
+    "DRIVE_FOLDER_IDS": "18MGeVxGYOtcT3oU34YdpITOrgunJxnid,1yl3VqvwLqrZ8gmQxMgTgRJ3Ymk5iolhU,1CFLhenUQvZj123nVKXYq_b2U18nUErFx,1JeiK1SSqxbdMMa7obWebgGM1dRyeeCRz,1gR_4I_NNmOshhoRNRxIDBR93MivHhl2l",
+    "DRIVE_MAX_FILES_PER_RUN": "15"
+  }
+}

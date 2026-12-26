@@ -1,0 +1,26 @@
+{
+  "name": "@dfd/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "vitest run",
+    "typecheck": "tsc -p .",
+    "db:migrate:local": "wrangler d1 migrations apply health-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply health-db --remote",
+    "cf-typegen": "wrangler types"
+  },
+  "dependencies": {
+    "@dfd/healthsync-parser": "workspace:*",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.13.2",
+    "@cloudflare/workers-types": "^5.20260815.1",
+    "typescript": "^5.6.3",
+    "vitest": "^4.1.0",
+    "wrangler": "^4.40.0"
+  }
+}
