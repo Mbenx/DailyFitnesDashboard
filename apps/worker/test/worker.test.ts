@@ -1,3 +1,4 @@
+import { createExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import worker from "../src/index";
@@ -10,6 +11,7 @@ const call = (path: string, init: RequestInit = {}, token: string | null = "test
       headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(init.headers as Record<string, string>) },
     }),
     env,
+    createExecutionContext(),
   );
 
 const postJson = (body: unknown) => call("/ingest", { method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json" } });

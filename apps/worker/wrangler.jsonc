@@ -3,16 +3,20 @@
   "name": "health-pipeline",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
+  // Lets the OAuth library fetch Claude's client metadata document safely.
+  "compatibility_flags": ["global_fetch_strictly_public"],
   "observability": { "enabled": true },
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "health-db",
       // Replace with the id printed by `npx wrangler d1 create health-db`
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "587b93d2-d147-4f31-8825-d8953922c925",
       "migrations_dir": "migrations"
     }
   ],
+  // Logins for the MCP server. Replace with the id printed by `npx wrangler kv namespace create OAUTH_KV`
+  "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "4928ee3067e64ff19c2499bf0f98c016" }],
   // Fase 3: pull new Health Sync CSVs from Google Drive every 2 hours.
   "triggers": { "crons": ["0 */2 * * *"] },
   "vars": {

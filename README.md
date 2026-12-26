@@ -9,7 +9,7 @@ Fitdays scale  → Health Connect ──────────────┤ 
                                                                                               ▼
                                                            Cloudflare Worker  ──  D1 (SQLite)
                                                                     │
-                                                                    └── /mcp (planned) → Claude dashboard
+                                                                    └── /mcp (GitHub login) → Claude dashboard
 ```
 
 | Part | Status |
@@ -18,7 +18,7 @@ Fitdays scale  → Health Connect ──────────────┤ 
 | `apps/worker`: Cloudflare Worker + D1, idempotent `/ingest`, sleep-session builder, read API | ✅ |
 | Drive cron every 2 hours (`scheduled()`) | ✅ code + tests, needs Google OAuth secrets |
 | `scripts/backfill`: load historical CSVs | ✅ |
-| MCP server for Claude (Fase 2) | ⏳ see `PLAN.md` |
+| MCP server for Claude at `/mcp`, read-only, GitHub login (Fase 2) | ✅ code + tests, needs a GitHub OAuth app |
 | Flutter app reading Health Connect (Fase 4) | ⏳ see `PLAN.md` |
 
 ## Design notes
@@ -27,7 +27,8 @@ Fitdays scale  → Health Connect ──────────────┤ 
 - **Change detection by `modifiedTime`, not file name.** Health Sync replaces files (new Drive IDs) when it rewrites them. The cron lists the Health Sync folders for files modified since its cursor, processes only daily and workout files, and remembers `(file_id, modifiedTime)` so unchanged files are never downloaded twice.
 - **Local time.** Health Sync writes local time without an offset. Everything is stored as `YYYY-MM-DD HH:MM:SS` WIB (UTC+7, no DST), so `date(ts)` in SQL gives the local day.
 - **Sleep sessions** are rebuilt from stage segments: a gap > 60 min starts a new session, `sleep_date` is the wake-up day, and a session under 3 h starting 09:00–18:00 is a nap.
-- **D1 limits.** At most 100 bound parameters per statement, so rows are packed into multi-row `VALUES` up to that limit and sent in `db.batch()` transactions.
+- **Read-only MCP.** D1 has no read-only user, so the `query` tool accepts one `SELECT`/`WITH` statement, checks it outside quotes and comments, and runs it as a subquery with a row cap. Only Claude's OAuth callback can receive tokens, and only one GitHub account can sign in.
+- **D1 limits.** Unchanged rows are skipped on upsert and the per-minute tables are `WITHOUT ROWID`, to stay inside the Free plan's daily write quota. At most 100 bound parameters per statement, so rows are packed into multi-row `VALUES` up to that limit and sent in `db.batch()` transactions.
 
 ## Setup
 
@@ -40,6 +41,7 @@ pnpm test                       # parser + Worker tests (Workers runtime via Min
 cd apps/worker
 npx wrangler login
 npx wrangler d1 create health-db          # paste database_id into wrangler.jsonc
+npx wrangler kv namespace create OAUTH_KV # paste id into wrangler.jsonc
 npx wrangler secret put INGEST_TOKEN      # long random string
 pnpm db:migrate:remote
 pnpm deploy
@@ -68,9 +70,22 @@ The folder IDs are in `wrangler.jsonc` (`DRIVE_FOLDER_IDS`). Add the "Berat bada
 
 > On the Workers **Free** plan an invocation gets ~10 ms CPU, which is tight for parsing many CSVs at once. Keep `DRIVE_MAX_FILES_PER_RUN` low (default 15), or use Workers Paid.
 
+### Claude connector (MCP)
+
+Create a GitHub OAuth app (Settings → Developer settings → OAuth Apps) with the callback URL `https://health-pipeline.<you>.workers.dev/callback`, then:
+
+```bash
+cd apps/worker
+npx wrangler secret put GITHUB_CLIENT_ID
+npx wrangler secret put GITHUB_CLIENT_SECRET
+npx wrangler secret put ALLOWED_GITHUB_LOGIN   # the one GitHub username that may sign in
+```
+
+In claude.ai, add a custom connector with the URL `https://health-pipeline.<you>.workers.dev/mcp`. Tools: `daily_summary`, `list_activities`, `heart_rate_during`, `get_schema`, `query`. Until all three secrets are set, the endpoint is off.
+
 ## API
 
-All endpoints except `/health` need `Authorization: Bearer <INGEST_TOKEN>`.
+All endpoints except `/health` and the MCP login need `Authorization: Bearer <INGEST_TOKEN>`.
 
 | Method | Path | |
 |---|---|---|

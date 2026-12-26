@@ -1,22 +1,23 @@
 -- All timestamps: local time Asia/Jakarta (UTC+7, no DST) as 'YYYY-MM-DD HH:MM:SS'.
+-- WITHOUT ROWID on the per-minute tables halves the rows D1 bills per insert.
 
 CREATE TABLE steps (
   ts      TEXT PRIMARY KEY,
   steps   INTEGER NOT NULL CHECK (steps >= 0),
   source  TEXT NOT NULL
-);
+) WITHOUT ROWID;
 
 CREATE TABLE heart_rate (
   ts      TEXT PRIMARY KEY,
   bpm     INTEGER NOT NULL CHECK (bpm BETWEEN 25 AND 250),
   source  TEXT NOT NULL
-);
+) WITHOUT ROWID;
 
 CREATE TABLE spo2 (
   ts      TEXT PRIMARY KEY,
   pct     REAL NOT NULL CHECK (pct BETWEEN 50 AND 100),
   source  TEXT NOT NULL
-);
+) WITHOUT ROWID;
 
 CREATE TABLE sleep_segments (
   start_ts   TEXT PRIMARY KEY,

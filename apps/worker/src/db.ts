@@ -20,11 +20,13 @@ function upsertStatements<R>(db: D1Database, spec: TableSpec<R>, rows: R[], sour
   const perStmt = Math.max(1, Math.floor(MAX_PARAMS / spec.cols.length));
   const placeholders = `(${spec.cols.map(() => "?").join(",")})`;
   const updates = spec.cols.filter((c) => c !== spec.key).map((c) => `${c}=excluded.${c}`).join(",");
+  // Rewriting identical rows would still count against D1's daily write quota.
+  const changed = spec.cols.filter((c) => c !== spec.key && c !== "source").map((c) => `${spec.table}.${c} IS NOT excluded.${c}`).join(" OR ");
   const out: D1PreparedStatement[] = [];
   for (let i = 0; i < rows.length; i += perStmt) {
     const slice = rows.slice(i, i + perStmt);
     const sql = `INSERT INTO ${spec.table} (${spec.cols.join(",")}) VALUES ${slice.map(() => placeholders).join(",")}
-                 ON CONFLICT(${spec.key}) DO UPDATE SET ${updates}`;
+                 ON CONFLICT(${spec.key}) DO UPDATE SET ${updates} WHERE ${changed}`;
     out.push(db.prepare(sql).bind(...slice.flatMap((r) => spec.values(r, source))));
   }
   return out;

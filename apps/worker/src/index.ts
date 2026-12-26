@@ -1,6 +1,7 @@
 import { readIngestRequest, BadRequest } from "./ingest";
 import { logIngest, upsertBatch } from "./db";
 import { syncDrive } from "./drive";
+import { handleAuth, isAuthPath, mcpConfigured } from "./auth";
 import type { Env } from "./env";
 
 export type { Env };
@@ -35,10 +36,11 @@ function dateRange(url: URL): [string, string] {
 const driveConfigured = (env: Env) => Boolean(env.GOOGLE_REFRESH_TOKEN && env.DRIVE_FOLDER_IDS);
 
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
+  async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
     try {
       if (url.pathname === "/health") return json({ ok: true });
+      if (isAuthPath(url.pathname) && mcpConfigured(env)) return await handleAuth(req, env, ctx);
       if (!authorized(req, env)) return json({ ok: false, error: "unauthorized" }, 401);
 
       if (req.method === "POST" && url.pathname === "/ingest") {
